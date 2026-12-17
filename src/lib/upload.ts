@@ -2,7 +2,7 @@
  * fallback live in the function; here we surface a plain-language message on failure. */
 export async function uploadProof(_uid: string, dataUrl: string, attempt = 0): Promise<string> {
   try {
-    const res = await fetch('/.netlify/functions/upload-proof', {
+    const res = await fetch('/api/upload-proof', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ image: dataUrl }),

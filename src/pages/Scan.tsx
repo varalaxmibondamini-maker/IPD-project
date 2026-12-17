@@ -42,7 +42,7 @@ export default function Scan() {
   const classify = async (dataUrl: string) => {
     setClassified(null); setProcessing(true);
     try {
-      const res = await fetch('/.netlify/functions/classify', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ image: dataUrl }) });
+      const res = await fetch('/api/classify', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ image: dataUrl }) });
       if (!res.ok) throw new Error('AI unavailable');
       const data = await res.json() as { available: boolean; item?: string; bin?: BinType; reason?: string };
       if (!data.available) setClassified({ item: '', bin: 'dry', reason: '', available: false });

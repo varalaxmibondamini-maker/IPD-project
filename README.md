@@ -24,13 +24,13 @@ A mobile-first web app for colleges. Students earn verified points for sustainab
 | UI | Vite + React + TypeScript + Tailwind CSS v4 | Fast, clean, strongly typed |
 | Routing | React Router | Real URLs, working back button |
 | Auth/DB | Firebase (Spark / free, no card) | Google sign-in, Firestore atomic batches/transactions + live listeners |
-| Proof photos | Netlify Function → ImgBB (optional key) with Catbox fallback | Both free, no card; key stays server-side; automatic provider fallback |
-| AI | Netlify Function → Gemini API | Secret key stays server-side; free tiers; manual fallback |
-| Hosting | Netlify (free) | Static site + serverless functions + auto-deploy from Git |
+| Proof photos | Vercel Function → ImgBB (optional key) with Catbox fallback | Both free, no card; key stays server-side; automatic provider fallback |
+| AI | Vercel Function → Gemini API | Secret key stays server-side; free tiers; manual fallback |
+| Hosting | Vercel (Hobby/free) | Static site + serverless functions in `api/` + auto-deploy from Git |
+| Tests | Vitest | Pure-logic coverage |
 
 > **No billing is required.** Firebase Storage now mandates a Blaze (billing) account on new
 > projects, so proof photos use free image hosts through a serverless function instead.
-| Tests | Vitest | Pure-logic coverage |
 
 All services used have free tiers that do not require a payment card.
 
@@ -42,9 +42,8 @@ All services used have free tiers that do not require a payment card.
    - PowerShell: `Copy-Item .env.example .env.local`
 4. Fill in the `VITE_FIREBASE_*` values from your Firebase project's **web app config**
    (Firebase Console → Project settings → Your apps → Web app → SDK setup). These are public
-   identifiers, not secrets. The `GEMINI_API_KEY` is **server-only** and goes in Netlify's
-   environment settings (and optionally a local `.env` for function emulation) — never prefix it
-   with `VITE_` and never commit it.
+   identifiers, not secrets. The `GEMINI_API_KEY` is **server-only** and goes in Vercel's
+   environment settings — never prefix it with `VITE_` and never commit it.
 5. Run `npm run dev` and open the URL it prints (usually `http://localhost:5173`).
 6. Run tests with `npm test`, build with `npm run build`, lint with `npm run lint`.
 
@@ -54,14 +53,15 @@ All services used have free tiers that do not require a payment card.
 
 | Name | Where | Purpose | Where to get it |
 |------|-------|---------|-----------------|
-| `VITE_FIREBASE_API_KEY` | `.env.local` / Netlify | Firebase web API key | Firebase web app config |
+| `VITE_FIREBASE_API_KEY` | `.env.local` / Vercel | Firebase web API key | Firebase web app config |
 | `VITE_FIREBASE_AUTH_DOMAIN` | same | Auth domain | `<project>.firebaseapp.com` |
 | `VITE_FIREBASE_PROJECT_ID` | same | Project ID | Firebase console |
 | `VITE_FIREBASE_STORAGE_BUCKET` | same | Proof photo bucket | Firebase console |
 | `VITE_FIREBASE_MESSAGING_SENDER_ID` | same | Sender ID | Web app config |
 | `VITE_FIREBASE_APP_ID` | same | App ID | Web app config |
-| `GEMINI_API_KEY` | Netlify env only (server) | Waste classification | Google AI Studio → Get API key (free) |
-| `IMGBB_API_KEY` | Netlify env only (server, optional) | Proof photo hosting (primary) | https://api.imgbb.com → Get API key (free). If empty, uploads use Catbox automatically |
+| `GEMINI_API_KEY` | Vercel env only (server) | Waste classification | Google AI Studio → Get API key (free) |
+| `IMGBB_API_KEY` | Vercel env only (server, optional) | Proof photo hosting (primary) | https://api.imgbb.com → Get API key (free). If empty, uploads use Catbox automatically |
+| `GEMINI_MODEL` | Vercel env only (server, optional) | Model name override | Defaults to `gemini-3.5-flash-lite`; falls back to `gemini-flash-lite-latest` |
 | `ADMIN_SERVICE_ACCOUNT_JSON` | local env only, for scripts | Seed/reset admin access | Firebase Console → Project settings → Service accounts → Generate new private key |
 
 **Secret hygiene:** only `GEMINI_API_KEY` and the service-account JSON are secret. They are read
@@ -89,19 +89,20 @@ public identifiers, not secrets. No billing/Blaze plan is used.
 2. `firebase login`, then `firebase use green-campus-60138`.
 3. `firebase.json` points at `firestore.rules` (Storage rules are not used).
 4. Publish: `firebase deploy --only firestore:rules`.
-5. In Firebase Console → Authentication → Settings → Authorized domains, add your Netlify domain.
+5. In Firebase Console → Authentication → Settings → Authorized domains, add your Vercel domain.
 6. Run the checks in `scripts/security-tests.md` (Rules Playground or two test accounts).
 
 ## Deploy (free, automatic from Git)
 
 1. Push this repo to GitHub.
-2. On Netlify: **Add new site → Import an existing project → GitHub**, pick the repo.
-3. Build command `npm run build`, publish directory `dist`. `netlify.toml` sets these and the
-   function folder automatically.
-4. Site settings → Environment variables: add all `VITE_FIREBASE_*`, `GEMINI_API_KEY`, and optional `IMGBB_API_KEY`.
-5. Deploy. Netlify auto-redeploys on every push to the connected branch.
-6. Add the Netlify domain (`*.netlify.app`) to Firebase **Authorized domains** and to Google
-   sign-in, then test sign-in on the live URL.
+2. On Vercel: **Add New → Project → Import** the GitHub repo.
+3. Vercel auto-detects Vite: build command `npm run build`, output directory `dist`. The `api/`
+   folder is detected automatically as serverless functions; `vercel.json` handles SPA routing and
+   headers.
+4. Project → Settings → Environment Variables: add all `VITE_FIREBASE_*`, `GEMINI_API_KEY`, and
+   optional `IMGBB_API_KEY` / `GEMINI_MODEL`. Only server variables are secret.
+5. Deploy. Vercel auto-redeploys on every push to the connected branch.
+6. Add the live `*.vercel.app` domain to Firebase **Authorized domains**, then test sign-in.
 
 ## Configuration (one file)
 
@@ -160,14 +161,13 @@ See `src/config/constants.ts` and the **How we calculate this** modal on Home.
 - Local build + 18 tests pass.
 
 ### Left for you (in order)
-1. **Gemini key** — https://aistudio.google.com/apikey → **Get API key** (free). Paste it to me;
-   I'll set it only in Netlify's server-side environment as `GEMINI_API_KEY`.
-2. **GitHub repository URL** — create a repo and give me its URL. I will **not push** until you
-   explicitly tell me to.
-3. **Netlify** — I'll import the repo (or you can: **Add new site → Import an existing project →
-   GitHub**), set `npm run build` / `dist`, add the env vars, and deploy. Auto-redeploy on push comes
-   free with the GitHub connection.
-4. **Authorized domain** — add the live `*.netlify.app` domain to Firebase Authentication →
+1. **Gemini key** — obtained and verified; I'll set it only in Vercel's server-side environment
+   as `GEMINI_API_KEY`.
+2. **GitHub repository URL** — create the repo under an account that can receive my push (or add
+   `varalaxmibondamini-maker` as a collaborator) and send the URL.
+3. **Vercel** — I'll import the repo (**Add New → Project → Import**), set the env vars, and deploy.
+   Auto-redeploy on push comes free with the GitHub connection.
+4. **Authorized domain** — add the live `*.vercel.app` domain to Firebase Authentication →
    Settings → Authorized domains.
 5. **Admin test** — sign in on the live URL with `varalaxmi.lucky0912@gmail.com`; the Admin tab appears.
 6. **Before a real pilot** — run `npm run reset` (never `npm run seed`) to clear any test data.

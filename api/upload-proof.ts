@@ -1,4 +1,4 @@
-import type { Handler } from '@netlify/functions';
+import type { VercelRequest, VercelResponse } from '@vercel/node';
 
 const MAX_BODY = 2 * 1024 * 1024; // compressed JPEG of a 1024px image
 
@@ -53,25 +53,26 @@ async function uploadCatbox(base64: string): Promise<ProviderResult> {
   throw new Error('catbox exhausted');
 }
 
-export const handler: Handler = async (event) => {
-  if (event.httpMethod !== 'POST') return { statusCode: 405, body: 'Method not allowed' };
-  if (!event.body || event.body.length > MAX_BODY) return { statusCode: 413, body: JSON.stringify({ error: 'Photo too large' }) };
+export default async function handler(req: VercelRequest, res: VercelResponse) {
+  if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
+  const raw = typeof req.body === 'string' ? req.body : JSON.stringify(req.body ?? {});
+  if (!raw || raw.length > MAX_BODY) return res.status(413).json({ error: 'Photo too large' });
+
   let base64: string;
   try {
-    const parsed = JSON.parse(event.body) as { image?: string };
+    const parsed = JSON.parse(raw) as { image?: string };
     if (typeof parsed.image !== 'string') throw new Error('bad');
     const match = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/.exec(parsed.image);
     if (!match) throw new Error('bad');
     base64 = match[2];
   } catch {
-    return { statusCode: 400, body: JSON.stringify({ error: 'Invalid image' }) };
+    return res.status(400).json({ error: 'Invalid image' });
   }
 
   for (const provider of [uploadImgBB, uploadCatbox]) {
     try {
-      const result = await provider(base64);
-      return { statusCode: 200, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(result) };
+      return res.status(200).json(await provider(base64));
     } catch { /* try next provider */ }
   }
-  return { statusCode: 502, body: JSON.stringify({ error: 'Photo upload is busy. Please try again.' }) };
-};
+  return res.status(502).json({ error: 'Photo upload is busy. Please try again.' });
+}
