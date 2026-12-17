@@ -6,3 +6,14 @@
 export function pageSectionKey(pathname: string): string {
   return pathname.split('/')[2] || 'home';
 }
+
+export type ScanStep = 'capture' | 'review' | 'proof' | 'done';
+
+/**
+ * Scan steps must use absolute paths: a relative `navigate('review')` from the
+ * splat route /app/scan/* resolves against the current URL and produces
+ * /app/scan/capture/review, which matches no screen.
+ */
+export function scanPath(step: ScanStep): string {
+  return `/app/scan/${step}`;
+}

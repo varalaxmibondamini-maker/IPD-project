@@ -8,6 +8,7 @@ import { compressImage, sha256Hex, validateImage } from '../lib/image';
 import { uploadProof } from '../lib/upload';
 import { getFirebase } from '../lib/firebase';
 import { IconCamera, IconCheck, IconInfo } from '../components/Icons';
+import { scanPath } from '../lib/routing';
 
 type Classified = { item: string; bin: BinType; reason: string; available: boolean };
 
@@ -33,7 +34,7 @@ export default function Scan() {
       const { dataUrl } = await compressImage(file, 'Green Campus • captured');
       setOriginal({ file, dataUrl, hash });
       setBin(null); setClassified(null);
-      navigate('review');
+      navigate(scanPath('review'));
       await classify(dataUrl);
     } catch (e) { setError(e instanceof Error ? e.message : 'Could not read that photo.'); }
     finally { setProcessing(false); }
@@ -67,7 +68,7 @@ export default function Scan() {
       });
       setEarned(result.points);
       setOriginal((o) => o ? { ...o, dataUrl } : o);
-      navigate('done');
+      navigate(scanPath('done'));
       notify('Scan verified! +' + result.points + ' points');
     } catch (e) {
       const msg = e instanceof Error ? e.message : 'Could not save your scan.';
@@ -75,7 +76,7 @@ export default function Scan() {
     } finally { setUploading(false); }
   };
 
-  const reset = () => { setStep1(); navigate('capture'); };
+  const reset = () => { setStep1(); navigate(scanPath('capture')); };
   const setStep1 = () => { setOriginal(null); setClassified(null); setBin(null); setEarned(0); setError(''); };
 
   const progress = (step: number) => (<>
@@ -85,7 +86,7 @@ export default function Scan() {
 
   return <div className="max-w-xl mx-auto">
     <Routes>
-      <Route index element={<Navigate to="capture" replace />} />
+      <Route index element={<Navigate to={scanPath('capture')} replace />} />
       <Route path="capture" element={<>
         {progress(1)}
         <section className="card text-center">
@@ -102,7 +103,7 @@ export default function Scan() {
       </>} />
       <Route path="review" element={<>
         {progress(2)}
-        {!original ? <Navigate to="capture" replace /> : <section className="card">
+        {!original ? <Navigate to={scanPath('capture')} replace /> : <section className="card">
           <img src={original.dataUrl} alt="The scanned waste item" className="w-full h-44 object-cover rounded-xl mb-4" />
           {processing ? <div className="space-y-3"><div className="skeleton h-6 w-2/3" /><div className="skeleton h-20 w-full" /><p className="text-sm text-muted">Checking the bin…</p></div> : <>
             {classified?.available ? <div className="rounded-2xl p-4 mb-4" style={{ background: binInfo[classified.bin].bg, color: binInfo[classified.bin].text }}>
@@ -115,21 +116,21 @@ export default function Scan() {
               {(Object.keys(binInfo) as BinType[]).map((b) => <button key={b} onClick={() => chooseManual(b)} aria-pressed={bin === b} className={`min-h-20 rounded-xl p-3 font-bold text-left border-2 ${bin === b ? '' : 'border-transparent'}`} style={{ background: binInfo[b].bg, color: binInfo[b].text, borderColor: bin === b ? binInfo[b].text : 'transparent' }}>{binInfo[b].label}<span className="block text-xs font-normal mt-1">{binInfo[b].reason}</span></button>)}
             </div>
             {suggestion(classified?.item || '') && <button className="mt-3 text-sm font-medium" style={{ color: 'var(--primary)' }} onClick={() => chooseManual(suggestion(classified?.item || '')!.bin)}>💡 {suggestion(classified?.item || '')!.label}</button>}
-            <button className="btn btn-primary w-full mt-5" disabled={!bin} onClick={() => navigate('proof')}>Continue</button>
-            <button className="btn btn-ghost w-full mt-2" onClick={() => navigate('capture')}>Back</button>
+            <button className="btn btn-primary w-full mt-5" disabled={!bin} onClick={() => navigate(scanPath('proof'))}>Continue</button>
+            <button className="btn btn-ghost w-full mt-2" onClick={() => navigate(scanPath('capture'))}>Back</button>
           </>}
         </section>}
       </>} />
       <Route path="proof" element={<>
         {progress(3)}
-        {!original || !bin ? <Navigate to="capture" replace /> : <section className="card">
+        {!original || !bin ? <Navigate to={scanPath('capture')} replace /> : <section className="card">
           <h2 className="font-bold text-lg mb-1">Put it in the {binInfo[bin].label.toLowerCase()} bin</h2>
           <p className="text-sm text-muted mb-4">Take a second photo of the item in the bin. We stamp the date and time onto it as proof. Points are added only after the upload succeeds.</p>
           {uploading ? <div className="text-center py-10"><div className="skeleton h-40 mx-auto mb-4" /><p className="text-sm text-muted">Uploading proof and verifying…</p></div> : <>
             <input ref={proofRef} type="file" accept="image/jpeg,image/png,image/webp" capture="environment" className="sr-only" aria-label="Photo of item in the bin" onChange={(e) => { const f = e.target.files?.[0]; if (f) finish(f); }} />
             <div className="border-2 border-dashed rounded-2xl p-8 text-center" style={{ borderColor: 'var(--border)' }}><IconCamera size={38} className="mx-auto mb-3" style={{ color: 'var(--primary)' }} /><button className="btn btn-primary" onClick={() => proofRef.current?.click()}>Take proof photo</button></div>
             {error && <p role="alert" className="text-sm text-red-700 mt-4">{error}</p>}
-            <button className="btn btn-ghost w-full mt-3" onClick={() => navigate('review')}>Back</button>
+            <button className="btn btn-ghost w-full mt-3" onClick={() => navigate(scanPath('review'))}>Back</button>
           </>}
         </section>}
       </>} />
