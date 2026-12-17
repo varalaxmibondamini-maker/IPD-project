@@ -1,6 +1,7 @@
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
 import { config } from '../config/app';
+import { pageSectionKey } from '../lib/routing';
 import { IconCar, IconGift, IconHome, IconLogout, IconScan, IconShield, IconTrophy, IconUser, IconLeaf } from './Icons';
 
 const links = [
@@ -38,7 +39,7 @@ export default function Layout() {
           <NavLink to="/app/home" className="flex items-center gap-2 font-extrabold" style={{ color: 'var(--primary)' }}><IconLeaf size={22} /> {config.appName}</NavLink>
           <div className="flex items-center gap-2"><Avatar name={name} url={profile?.photoURL} size={32} /><span className="text-sm font-semibold max-w-28 truncate">{name.split(' ')[0]}</span></div>
         </header>
-        <main className="max-w-5xl mx-auto px-4 pb-28 md:pb-10 pt-5 md:pt-8 fadeup" key={location.pathname}>
+        <main className="max-w-5xl mx-auto px-4 pb-28 md:pb-10 pt-5 md:pt-8 fadeup" key={pageSectionKey(location.pathname)}>
           <Outlet />
         </main>
       </div>
