@@ -53,6 +53,8 @@ export interface RideDoc {
   awarded: Record<string, boolean>;
   distanceKm: number;
   co2PerRider: number;
+  meetingPlace?: string;
+  vehicleNumber?: string;
   createdAt: number;
 }
 

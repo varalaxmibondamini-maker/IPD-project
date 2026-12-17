@@ -245,7 +245,7 @@ export async function confirmTrip(db: Firestore, rideId: string, uid: string) {
   });
 }
 
-export async function createRide(db: Firestore, data: Omit<RideDoc, 'id' | 'riders' | 'status' | 'confirmations' | 'awarded' | 'createdAt'>) {
+export async function createRide(db: Firestore, data: Omit<RideDoc, 'id' | 'riders' | 'status' | 'confirmations' | 'awarded' | 'createdAt' | 'meetingPlace' | 'vehicleNumber'> & { meetingPlace: string; vehicleNumber: string }) {
   const ref = doc(collection(db, 'rides'));
   await setDoc(ref, { ...data, riders: [], status: 'open', confirmations: {}, awarded: {}, createdAt: serverTimestamp() });
   return ref.id;

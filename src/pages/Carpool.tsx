@@ -25,12 +25,19 @@ export default function Carpool() {
     getAllRides(getFirebase().db).then(setRides).catch(() => setRides([]));
   }, [tab]);
 
-  const post = async (data: { fromId: string; toId: string; departAt: number; seats: number }) => {
+  const post = async (data: { fromId: string; toId: string; departAt: number; seats: number; meetingPlace: string; vehicleNumber: string }) => {
     if (!user || !profile) return;
     const a = loc(data.fromId)!, b = loc(data.toId)!;
     const km = haversineKm(a.lat, a.lng, b.lat, b.lng);
     const split = carpoolSplit(km, 0);
-    await createRide(getFirebase().db, { driverId: user.uid, driverName: profile.name, fromId: data.fromId, toId: data.toId, departAt: data.departAt, seatsTotal: data.seats, seatsLeft: data.seats, distanceKm: Math.round(km * 10) / 10, co2PerRider: Math.round(split.perRider * 1000) / 1000 });
+    await createRide(getFirebase().db, {
+      driverId: user.uid, driverName: profile.name,
+      fromId: data.fromId, toId: data.toId,
+      meetingPlace: data.meetingPlace, vehicleNumber: data.vehicleNumber,
+      departAt: data.departAt, seatsTotal: data.seats, seatsLeft: data.seats,
+      distanceKm: Math.round(km * 10) / 10,
+      co2PerRider: Math.round(split.perRider * 1000) / 1000,
+    });
     notify('Ride posted!'); setTab('Find a ride');
   };
   const join = async (id: string) => {
@@ -79,25 +86,34 @@ function FindRide({ rides, onJoin }: { rides: RideDoc[] | null; onJoin: (id: str
     {filtered.length === 0 ? <EmptyState icon={<IconCar size={30} />} title="No open rides" text="Try changing your filters, or post a ride yourself." /> :
       <div className="grid md:grid-cols-2 gap-4">{filtered.map((r) => <div key={r.id} className="card">
         <div className="flex items-center gap-2 mb-2"><span className="w-9 h-9 rounded-full flex items-center justify-center" style={{ background: '#dbeafe', color: '#1e40af' }}><IconCar size={18} /></span><div className="flex-1 min-w-0"><b className="text-sm truncate">{r.driverName}</b><div className="text-xs text-muted truncate">{loc(r.fromId)?.name} → {loc(r.toId)?.name}</div></div></div>
-        <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted mb-3"><span className="flex items-center gap-1"><IconClock size={14} /> {fmt(r.departAt)}</span><span className="flex items-center gap-1"><IconUsers size={14} /> {r.seatsLeft} seats left</span></div>
+        <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted mb-3">
+          <span className="flex items-center gap-1"><IconClock size={14} /> {fmt(r.departAt)}</span>
+          <span className="flex items-center gap-1"><IconUsers size={14} /> {r.seatsLeft} seats left</span>
+          {r.meetingPlace && <span>📍 {r.meetingPlace}</span>}
+          {r.vehicleNumber && <span>🚗 {r.vehicleNumber}</span>}
+        </div>
         <div className="flex items-center justify-between"><span className="text-sm font-semibold" style={{ color: 'var(--primary)' }}>~{(r.co2PerRider * constants.carpool.riderShare).toFixed(2)} kg CO2e saved/rider</span><button className="btn btn-primary px-4" onClick={() => onJoin(r.id)}>Join</button></div>
       </div>)}</div>}
   </div>;
 }
 
-function PostRide({ onSubmit }: { onSubmit: (d: { fromId: string; toId: string; departAt: number; seats: number }) => Promise<void> }) {
-  const [from, setFrom] = useState(''), [to, setTo] = useState(''), [date, setDate] = useState(''), [seats, setSeats] = useState(3), [error, setError] = useState(''), [busy, setBusy] = useState(false);
-  const a = loc(from), b = loc(to);
-  const km = a && b ? haversineKm(a.lat, a.lng, b.lat, b.lng) : 0;
-  const split = carpoolSplit(km, 0);
+function PostRide({ onSubmit }: { onSubmit: (d: { fromId: string; toId: string; departAt: number; seats: number; meetingPlace: string; vehicleNumber: string }) => Promise<void> }) {
+  const [from, setFrom] = useState(''), [to, setTo] = useState(''), [date, setDate] = useState(''), [seats, setSeats] = useState(3);
+  const [meetingPlace, setMeetingPlace] = useState(''), [vehicleNumber, setVehicleNumber] = useState('');
+  const [error, setError] = useState(''), [busy, setBusy] = useState(false);
   const submit = async (e: React.FormEvent) => {
     e.preventDefault(); setError('');
     if (!from || !to || from === to) { setError('Choose two different areas.'); return; }
+    const place = meetingPlace.trim();
+    if (!place) { setError('Add a meeting place.'); return; }
+    const vehicle = vehicleNumber.trim().toUpperCase();
+    if (!vehicle) { setError('Add your vehicle number.'); return; }
+    if (vehicle.length > 15) { setError('Vehicle number is too long.'); return; }
     const t = new Date(date).getTime();
     if (!date || !Number.isFinite(t) || t <= Date.now()) { setError('Choose a future departure time.'); return; }
     if (seats < 1 || seats > 6) { setError('Choose 1 to 6 seats.'); return; }
     setBusy(true);
-    try { await onSubmit({ fromId: from, toId: to, departAt: t, seats }); }
+    try { await onSubmit({ fromId: from, toId: to, departAt: t, seats, meetingPlace: place, vehicleNumber: vehicle }); }
     catch { setError('Could not post your ride. Please try again.'); }
     finally { setBusy(false); }
   };
@@ -105,13 +121,10 @@ function PostRide({ onSubmit }: { onSubmit: (d: { fromId: string; toId: string; 
     <div className="grid sm:grid-cols-2 gap-4">
       <div><label htmlFor="pf">From</label><select id="pf" value={from} onChange={(e) => setFrom(e.target.value)} required><option value="">Choose area…</option>{localities.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}</select></div>
       <div><label htmlFor="pt">To</label><select id="pt" value={to} onChange={(e) => setTo(e.target.value)} required><option value="">Choose area…</option>{localities.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}</select></div>
+      <div className="sm:col-span-2"><label htmlFor="pm">Meeting place</label><input id="pm" type="text" maxLength={80} placeholder="e.g. Main gate, near the canteen" value={meetingPlace} onChange={(e) => setMeetingPlace(e.target.value)} required /></div>
+      <div className="sm:col-span-2"><label htmlFor="pv">Vehicle number</label><input id="pv" type="text" maxLength={15} placeholder="e.g. TS09AB1234" value={vehicleNumber} onChange={(e) => setVehicleNumber(e.target.value)} required /></div>
       <div><label htmlFor="pd">Departure date & time</label><input id="pd" type="datetime-local" value={date} onChange={(e) => setDate(e.target.value)} required /></div>
       <div><label htmlFor="ps">Seats available</label><input id="ps" type="number" min={1} max={6} value={seats} onChange={(e) => setSeats(Number(e.target.value))} required /></div>
-    </div>
-    <div className="rounded-xl p-4 mt-4" style={{ background: 'var(--bg)' }}>
-      <div className="text-sm"><b>Estimated distance:</b> {km.toFixed(1)} km (straight line)</div>
-      <div className="text-sm mt-1"><b>Estimated CO2 saving:</b> ~{split.perRider.toFixed(2)} kg per rider — {constants.carpool.note.split(';')[0]}.</div>
-      <p className="text-xs text-muted mt-2">Estimate only. Saving is split in half between rider and driver so the campus total counts each kg once.</p>
     </div>
     {error && <p role="alert" className="text-sm text-red-700 mt-3">{error}</p>}
     <button className="btn btn-primary w-full mt-5" disabled={busy}>{busy ? 'Posting…' : 'Post ride'}</button>
@@ -127,6 +140,7 @@ function RideGroup({ title, rides, uid, onConfirm }: { title: string; rides: Rid
       return <div key={r.id} className="card">
         <div className="flex justify-between gap-2"><b className="text-sm">{loc(r.fromId)?.name} → {loc(r.toId)?.name}</b><span className={`text-xs font-bold px-2 py-1 rounded ${done ? 'bg-gray-200 text-gray-700' : 'bg-green-100 text-green-800'}`}>{done ? 'completed' : 'open'}</span></div>
         <p className="text-xs text-muted mt-1">{fmt(r.departAt)} · {r.seatsLeft}/{r.seatsTotal} seats left · ~{r.co2PerRider.toFixed(2)} kg</p>
+        {(r.meetingPlace || r.vehicleNumber) && <p className="text-xs text-muted mt-1">{r.meetingPlace ? `📍 ${r.meetingPlace}` : ''}{r.meetingPlace && r.vehicleNumber ? ' · ' : ''}{r.vehicleNumber ? `🚗 ${r.vehicleNumber}` : ''}</p>}
         <p className="text-xs mt-2">Confirmed: {Object.keys(r.confirmations).length ? Object.keys(r.confirmations).map((id) => id === uid ? 'you' : id === r.driverId ? r.driverName : r.riders.find((x) => x.uid === id)?.name || 'rider').join(', ') : 'nobody yet'}</p>
         {isDriver && <p className="text-xs mt-1">Riders: {r.riders.map((x) => x.name).join(', ') || 'none yet'}</p>}
         {canConfirm && r.departAt < Date.now() && <button className="btn btn-primary mt-3 px-4" onClick={() => onConfirm(r)}><IconCheck size={16} /> Confirm trip</button>}
