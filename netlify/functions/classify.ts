@@ -19,9 +19,12 @@ export const handler: Handler = async (event) => {
     return { statusCode: 400, body: JSON.stringify({ error: 'Invalid request' }) };
   }
   const prompt = `Classify this waste item into exactly one of: wet, dry, recyclable, e-waste. Reply with ONLY compact JSON: {"item":"short name","bin":"one of the four","reason":"one short sentence"}. If unsure, set bin to "dry" and reason to "AI is not sure".`;
-  for (let attempt = 0; attempt < 3; attempt++) {
+  // Google retires model names over time; try the current one, then a stable alias.
+  const MODELS = [process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite', 'gemini-flash-lite-latest'];
+  let modelIndex = 0;
+  for (let attempt = 0; attempt < 4; attempt++) {
     try {
-      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${key}`, {
+      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${MODELS[modelIndex]}:generateContent?key=${key}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -29,6 +32,10 @@ export const handler: Handler = async (event) => {
           generationConfig: { temperature: 0, maxOutputTokens: 120 },
         }),
       });
+      if (res.status === 404 && modelIndex < MODELS.length - 1) {
+        modelIndex++;
+        continue;
+      }
       if (res.status === 429 || res.status >= 500) {
         await new Promise((r) => setTimeout(r, 500 * 2 ** attempt));
         continue;
@@ -45,7 +52,7 @@ export const handler: Handler = async (event) => {
         body: JSON.stringify({ available: true, item: String(out.item || 'Waste item').slice(0, 60), bin: out.bin, reason: String(out.reason || '').slice(0, 160) }),
       };
     } catch {
-      if (attempt === 2) break;
+      if (attempt === 3) break;
     }
   }
   return { statusCode: 200, body: JSON.stringify({ available: false }) };
