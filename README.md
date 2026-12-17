@@ -79,9 +79,13 @@ retries then shows a plain-language message.
 | Web app | Green Campus Web (`1:910682629228:web:9bad2ac891607b6a67a449`) |
 | Google sign-in | Enabled |
 | Firestore rules | Published |
+| GitHub repo | `https://github.com/varalaxmibondamini-maker/green-campus22` |
+| Vercel project | `green-campus22` (only this project is touched) |
+| Live app | **https://green-campus22.vercel.app** |
 
 The public web config is in `.env.local` (and as a fallback in `src/lib/firebase.ts`). These are
-public identifiers, not secrets. No billing/Blaze plan is used.
+public identifiers, not secrets. No billing/Blaze plan is used. `GEMINI_API_KEY` is set only in the
+Vercel project's server-side environment.
 
 ## Publish the security rules
 
@@ -151,23 +155,21 @@ See `src/config/constants.ts` and the **How we calculate this** modal on Home.
 - Straight-line Haversine distances are estimates, not road distances.
 - AI classification can be unavailable; the manual path always works.
 
-## Setup status & remaining manual steps
+## Setup status & optional next steps
 
 ### Done
 - Firebase project `green-campus-60138` created on the Spark (free, no card) plan.
 - Firestore database created in `asia-south1`; security rules published.
 - Google sign-in enabled with support email `varalaxmi.lucky0912@gmail.com`.
-- Web app registered; public config written to `.env.local`.
-- Local build + 18 tests pass.
+- Web app registered; public config written to `.env.local` and set in Vercel.
+- Gemini key verified and set as a server-only secret in Vercel; live `/api/classify` tested.
+- GitHub repo pushed; Vercel project `green-campus22` connected for auto-deploy on push.
+- Live domain `green-campus22.vercel.app` added to Firebase Authorized domains.
+- Local build + 18 tests pass; live site renders with no console errors.
 
-### Left for you (in order)
-1. **Gemini key** — obtained and verified; I'll set it only in Vercel's server-side environment
-   as `GEMINI_API_KEY`.
-2. **GitHub repository URL** — create the repo under an account that can receive my push (or add
-   `varalaxmibondamini-maker` as a collaborator) and send the URL.
-3. **Vercel** — I'll import the repo (**Add New → Project → Import**), set the env vars, and deploy.
-   Auto-redeploy on push comes free with the GitHub connection.
-4. **Authorized domain** — add the live `*.vercel.app` domain to Firebase Authentication →
-   Settings → Authorized domains.
-5. **Admin test** — sign in on the live URL with `varalaxmi.lucky0912@gmail.com`; the Admin tab appears.
-6. **Before a real pilot** — run `npm run reset` (never `npm run seed`) to clear any test data.
+### Optional next steps
+1. **Admin test** — sign in on https://green-campus22.vercel.app with
+   `varalaxmi.lucky0912@gmail.com`; the Admin tab appears.
+2. **Real pilot** — do not run `npm run seed`. No demo data has been loaded anywhere.
+3. **Your own domain** — add it in Vercel → Project → Domains, then add it to Firebase Authorized domains.
+4. **Trusted server awards** — see *Known limits* above for the next security hardening step.
