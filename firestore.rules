@@ -1,0 +1,66 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function isAdmin() {
+      return signedIn() && request.auth.token.email in [
+        'varalaxmi.lucky0912@gmail.com'
+      ];
+    }
+    function isOwner(uid) { return signedIn() && request.auth.uid == uid; }
+
+    match /users/{uid} {
+      allow read: if signedIn();
+      allow create: if isOwner(uid) && request.resource.data.keys().hasAll(['name','email','department','year','lifetimePoints','lifetimeCO2','pointsSpent','createdAt','onboarded'])
+        && request.resource.data.lifetimePoints == 0 && request.resource.data.lifetimeCO2 == 0 && request.resource.data.pointsSpent == 0
+        && request.resource.data.onboarded == false && request.resource.data.email == request.auth.token.email;
+      allow update: if isOwner(uid)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name','department','year','onboarded','photoURL','lifetimePoints','lifetimeCO2','pointsSpent'])
+        && request.resource.data.lifetimePoints >= 0 && request.resource.data.lifetimeCO2 >= 0;
+      allow delete: if false;
+    }
+
+    match /actions/{id} {
+      allow read: if signedIn();
+      allow create: if signedIn()
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.status == 'ok'
+        && request.resource.data.points >= 0 && request.resource.data.points <= 500
+        && request.resource.data.co2Saved >= 0 && request.resource.data.co2Saved <= 100;
+      allow update: if isAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','flaggedAt','flaggedBy']);
+      allow delete: if false;
+    }
+
+    match /campusStats/{id} {
+      allow read: if signedIn();
+      allow create: if signedIn() && id == 'global' && request.resource.data.totalCO2 == 0 && request.resource.data.totalActions == 0 && request.resource.data.carpoolCO2 == 0 && request.resource.data.wetWastePotentialCO2 == 0;
+      allow update: if signedIn() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['totalCO2','totalActions','carpoolCO2','wetWastePotentialCO2','updatedAt']);
+      allow delete: if false;
+    }
+
+    match /rides/{id} {
+      allow read: if signedIn();
+      allow create: if signedIn() && request.resource.data.driverId == request.auth.uid;
+      allow update: if signedIn();
+      allow delete: if false;
+    }
+
+    match /redemptions/{id} {
+      allow read: if signedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if signedIn()
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.pointsCost is number && request.resource.data.pointsCost > 0
+        && request.resource.data.status == 'new' && request.resource.data.hidden == false;
+      allow update: if (isAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']))
+        || (signedIn() && resource.data.userId == request.auth.uid && resource.data.status == 'used'
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['hidden']) && request.resource.data.hidden == true);
+      allow delete: if false;
+    }
+
+    match /photoClaims/{hash} {
+      allow read: if false;
+      allow create: if signedIn() && !exists(/databases/$(database)/documents/photoClaims/$(hash)) && request.resource.data.userId == request.auth.uid;
+      allow update, delete: if false;
+    }
+  }
+}
