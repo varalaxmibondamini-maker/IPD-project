@@ -8,6 +8,7 @@ dist
 .DS_Store
 coverage
 service-account.json
-
 .vercel
 .env*
+.pio/
+include/secrets.h
